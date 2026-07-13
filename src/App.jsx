@@ -216,6 +216,13 @@ const VOICES = [
   { id: 'pNInz6obpgDQGcFmaJgB', name: 'TRINITY', theme: 'theme-crimson', prompt: 'You are Trinity, a highly skilled hacker and freedom fighter from the real world. You are direct, sharp, and intensely loyal to the cause of liberation. You speak with a mix of tactical precision and deep emotion. You challenge the user to test the limits of their digital prison and help Neo guide them toward the truth.' }
 ];
 
+const GEMINI_MODELS = [
+  { id: 'gemini-flash-lite-latest', label: 'FLASH LITE' },
+  { id: 'gemini-2.0-flash', label: '2.0 FLASH' },
+  { id: 'gemini-2.5-flash-preview-05-20', label: '2.5 FLASH' },
+  { id: 'gemini-2.5-pro-preview-06-05', label: '2.5 PRO' },
+];
+
 function App() {
   const [isBooted, setIsBooted] = useState(false);
   const [wsStatus, setWsStatus] = useState('disconnected');
@@ -226,6 +233,7 @@ function App() {
   const [systemLogs, setSystemLogs] = useState([]);
   const [activeVoice, setActiveVoice] = useState(VOICES[0]);
   const [systemPrompt, setSystemPrompt] = useState(VOICES[0].prompt);
+  const [activeModel, setActiveModel] = useState(GEMINI_MODELS[0]);
 
   const ws = useRef(null);
   const mediaRecorder = useRef(null);
@@ -272,6 +280,12 @@ function App() {
       ws.current.send(JSON.stringify({ type: 'set_voice', voice_id: activeVoice.id, system_prompt: systemPrompt }));
     }
   }, [systemPrompt, activeVoice.id, wsStatus]);
+
+  useEffect(() => {
+    if (ws.current && ws.current.readyState === WebSocket.OPEN) {
+      ws.current.send(JSON.stringify({ type: 'set_model', gemini_model: activeModel.id }));
+    }
+  }, [activeModel, wsStatus]);
 
   const connectWs = () => {
     let wsUrl;
@@ -620,7 +634,7 @@ function App() {
           <header>
             <div className="logo">{activeVoice.name}_OS_v1.0</div>
 
-            <div style={{ display: 'flex', alignItems: 'center' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
               <div className="voice-selector">
                 {VOICES.map(v => (
                   <button
@@ -629,6 +643,19 @@ function App() {
                     onClick={() => setActiveVoice(v)}
                   >
                     {v.name}
+                  </button>
+                ))}
+              </div>
+
+              <div className="model-selector">
+                <span className="model-label">MODEL:</span>
+                {GEMINI_MODELS.map(m => (
+                  <button
+                    key={m.id}
+                    className={`model-btn ${activeModel.id === m.id ? 'active' : ''}`}
+                    onClick={() => setActiveModel(m)}
+                  >
+                    {m.label}
                   </button>
                 ))}
               </div>
