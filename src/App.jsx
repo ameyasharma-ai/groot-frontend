@@ -426,7 +426,7 @@ function App() {
       });
     }
 
-    const readingTimeMs = Math.max(1500, (nextItem.text?.length || 0) * 60);
+    const readingTimeMs = Math.max(400, (nextItem.text?.length || 0) * 35);
 
     if (!nextItem.audio) {
       setTimeout(() => playNextAudio(), readingTimeMs);
@@ -469,9 +469,9 @@ function App() {
 
       activeSourceNode.current = source;
 
-      // Enforce minimum display time even if audio duration is shorter or zero
+      // Use actual audio duration — no artificial padding
       const audioDurationMs = audioBuffer.duration * 1000;
-      const delayToNext = Math.max(audioDurationMs, readingTimeMs);
+      const delayToNext = audioDurationMs + 50;  // tiny buffer for seamless transition
 
       source.onended = () => {
         activeSourceNode.current = null;
@@ -534,7 +534,7 @@ function App() {
         if (micStreamRef.current) micStreamRef.current.getTracks().forEach(t => t.stop());
 
         if (recognitionRef.current) {
-          setTimeout(() => { try { recognitionRef.current.start(); } catch (e) { } }, 1000);
+          setTimeout(() => { try { recognitionRef.current.start(); } catch (e) { } }, 400);
         }
 
         isRecordingRef.current = false;
@@ -568,7 +568,7 @@ function App() {
             silenceStartRef.current = null;
           } else {
             if (!silenceStartRef.current) silenceStartRef.current = Date.now();
-            else if (Date.now() - silenceStartRef.current > 1500) {
+            else if (Date.now() - silenceStartRef.current > 1000) {
               clearInterval(vadIntervalRef.current);
               stopRecording();
             }
