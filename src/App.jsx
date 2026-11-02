@@ -429,6 +429,19 @@ function App() {
     const readingTimeMs = Math.max(400, (nextItem.text?.length || 0) * 35);
 
     if (!nextItem.audio) {
+      if ('speechSynthesis' in window && nextItem.text) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(nextItem.text);
+        utterance.rate = 1.1;
+        utterance.onend = () => {
+          if (isPlaying.current) playNextAudio();
+        };
+        utterance.onerror = () => {
+          if (isPlaying.current) playNextAudio();
+        };
+        window.speechSynthesis.speak(utterance);
+        return;
+      }
       setTimeout(() => playNextAudio(), readingTimeMs);
       return;
     }
@@ -469,25 +482,27 @@ function App() {
 
       activeSourceNode.current = source;
 
-      // Use actual audio duration — no artificial padding
-      const audioDurationMs = audioBuffer.duration * 1000;
-      const delayToNext = audioDurationMs + 50;  // tiny buffer for seamless transition
-
+      // Seamless playback: trigger next audio on completion without artificial timer drift
       source.onended = () => {
         activeSourceNode.current = null;
+        if (isPlaying.current) {
+          playNextAudio();
+        }
       };
 
       source.start(0);
 
-      setTimeout(() => {
-        if (isPlaying.current) { // Check if we haven't been interrupted
-          playNextAudio();
-        }
-      }, delayToNext);
-
     } catch (e) {
       console.error("Audio Decode Error:", e);
-      setSubtitle({ role: 'system', text: `AUDIO BLOCK / DECODE ERROR: Check Browser Console` });
+      if ('speechSynthesis' in window && nextItem.text) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(nextItem.text);
+        utterance.rate = 1.1;
+        utterance.onend = () => { if (isPlaying.current) playNextAudio(); };
+        utterance.onerror = () => { if (isPlaying.current) playNextAudio(); };
+        window.speechSynthesis.speak(utterance);
+        return;
+      }
       setTimeout(() => playNextAudio(), readingTimeMs);
     }
   };
@@ -568,12 +583,12 @@ function App() {
             silenceStartRef.current = null;
           } else {
             if (!silenceStartRef.current) silenceStartRef.current = Date.now();
-            else if (Date.now() - silenceStartRef.current > 1000) {
+            else if (Date.now() - silenceStartRef.current > 550) {
               clearInterval(vadIntervalRef.current);
               stopRecording();
             }
           }
-        }, 100);
+        }, 60);
       }
     } catch (e) {
       pendingRecordingRef.current = false;
@@ -594,6 +609,9 @@ function App() {
   };
 
   const cancelSpeech = (callStopRecording = true) => {
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (e) { }
+    }
     if (activeSourceNode.current) {
       try { activeSourceNode.current.stop(); } catch (e) { }
       activeSourceNode.current = null;
